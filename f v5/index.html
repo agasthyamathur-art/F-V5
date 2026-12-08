@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>All-in-One Flight Price Tracker</title>
+  <style>
+    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --green: #22c55e; --red: #ef4444; }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    h1 { font-size: 1.45rem; margin: 0 0 14px; }
+    .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 16px; }
+    button { width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 12px; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 12px; }
+    button.secondary { background: #334155; color: var(--text); margin-top: 8px; }
+    button.danger { width: auto; background: var(--red); color: white; padding: 6px 10px; font-size: 0.8rem; margin-top: 8px; }
+    .route-item { padding: 14px; background: #0f172a; border-radius: 10px; margin-top: 10px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer; transition: border-color 0.2s, transform 0.1s; }
+    .route-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .price-tag { font-size: 1.35rem; font-weight: 800; color: var(--green); }
+    .up { color: var(--red); font-size: 0.9rem; font-weight: 700; }
+    .down { color: var(--green); font-size: 0.9rem; font-weight: 700; }
+    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+    .source-hint { font-size: 0.78rem; color: var(--accent); margin-top: 6px; font-weight: 600; }
+    .status { font-size: 0.85rem; color: var(--accent); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>All-in-One Flight Price Tracker</h1>
+
+    <div class="card">
+      <div class="grid">
+        <div>
+          <label>From (City or IATA)</label>
+          <input type="text" id="origin" value="Delhi" placeholder="e.g. Delhi or DEL" />
+        </div>
+        <div>
+          <label>To (City or IATA)</label>
+          <input type="text" id="destination" placeholder="e.g. Krakow or Milan" />
+        </div>
+        <div>
+          <label>Departure Date</label>
+          <input type="date" id="departDate" />
+        </div>
+        <div>
+          <label>Return Date (Optional)</label>
+          <input type="date" id="returnDate" />
+        </div>
+        <div>
+          <label>Adults</label>
+          <input type="number" id="adults" value="2" min="1" max="9" />
+        </div>
+        <div>
+          <label>Children (2-11)</label>
+          <input type="number" id="children" value="2" min="0" max="8" />
+        </div>
+        <div style="grid-column: span 2;">
+          <label>Alert Me When Total Price Drops Below (INR)</label>
+          <input type="number" id="targetPrice" placeholder="e.g. 160000" />
+        </div>
+      </div>
+      <button onclick="addRoute()">+ Check & Track Live Price</button>
+      <button class="secondary" onclick="refreshAll()">Refresh All Prices Now</button>
+      <div id="status" class="status"></div>
+    </div>
+
+    <div class="card">
+      <strong>Tracked Routes (Click any trip tile to open source)</strong>
+      <div id="routesList"></div>
+    </div>
+  </div>
+
+  <script>
+    const SEARCHAPI_KEY = "vrVUzdoSqxsEQWbZDNbu25cV";
+    const NTFY_TOPIC = "";
+
+    const CITY_CODES = {
+      "DELHI": "DEL", "NEW DELHI": "DEL", "JAIPUR": "JAI", "MUMBAI": "BOM",
+      "BENGALURU": "BLR", "BANGALORE": "BLR", "KOLKATA": "CCU", "CHENNAI": "MAA",
+      "HYDERABAD": "HYD", "GOA": "GOI", "KRAKOW": "KRK", "CRACOW": "KRK",
+      "WARSAW": "WAW", "MILAN": "MXP", "ROME": "FCO", "VENICE": "VCE",
+      "VIENNA": "VIE", "BUDAPEST": "BUD", "PRAGUE": "PRG", "LONDON": "LON",
+      "PARIS": "PAR", "FRANKFURT": "FRA", "BANGKOK": "BKK", "DUBAI": "DXB",
+      "SHARJAH": "SHJ", "SINGAPORE": "SIN", "TOKYO": "TYO", "NEW YORK": "NYC",
+      "LOS ANGELES": "LAX", "TORONTO": "YYZ"
+    };
+
+    function toIATA(input) {
+      const clean = input.trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(clean)) return clean;
+      if (CITY_CODES[clean]) return CITY_CODES[clean];
+      throw new Error("Unknown city '" + input + "'. Enter a 3-letter airport code (e.g. KRK, MXP, LAX).");
+    }
+
+    let routes = JSON.parse(localStorage.getItem("searchApiFlights") || "[]");
+    window.onload = render;
+
+    async function fetchLiveFlight(r) {
+      const fromCode = toIATA(r.origin);
+      const toCode = toIATA(r.dest);
+
+      const params = new URLSearchParams({
+        engine: "google_flights",
+        departure_id: fromCode,
+        arrival_id: toCode,
+        outbound_date: r.depart,
+        adults: r.adults,
+        children: r.children,
+        currency: "INR",
+        hl: "en",
+        flight_type: r.ret ? "round_trip" : "one_way",
+        api_key: SEARCHAPI_KEY
+      });
+      if (r.ret) params.append("return_date", r.ret);
+
+      const res = await fetch("/.netlify/functions/flights?" + params.toString());
+      const data = await res.json();
+
+      if (data.error) throw new Error(data.error);
+      const flights = data.best_flights || data.other_flights || [];
+      const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + toCode + "%20from%20" + fromCode + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
+      const sourceUrl = (data.search_metadata && data.search_metadata.google_flights_url) ? data.search_metadata.google_flights_url : fallbackUrl;
+
+      if (!flights.length) {
+        return { price: null, airline: "No flights found", stops: "-", fromCode: fromCode, toCode: toCode, sourceUrl: sourceUrl };
+      }
+
+      const best = flights[0];
+      const airline = (best.flights && best.flights[0] && best.flights[0].airline) ? best.flights[0].airline : "Airline";
+      const stops = Math.max(0, (best.flights ? best.flights.length : 1) - 1);
+      return { price: best.price, airline: airline, stops: stops, fromCode: fromCode, toCode: toCode, sourceUrl: sourceUrl };
+    }
+
+    async function sendPhoneAlert(message) {
+      if (!NTFY_TOPIC) return;
+      await fetch("https://ntfy.sh/" + NTFY_TOPIC, { method: "POST", body: message });
+    }
+
+    async function addRoute() {
+      const status = document.getElementById("status");
+      const origin = document.getElementById("origin").value.trim();
+      const dest = document.getElementById("destination").value.trim();
+      const depart = document.getElementById("departDate").value;
+      const ret = document.getElementById("returnDate").value;
+      const adults = document.getElementById("adults").value || 2;
+      const children = document.getElementById("children").value || 0;
+      const target = Number(document.getElementById("targetPrice").value) || 0;
+
+      if (!origin || !dest || !depart) { status.textContent = "Enter From, To, and Departure Date."; return; }
+
+      try {
+        status.textContent = "Fetching live price for " + origin + " to " + dest + "...";
+        const route = { id: Date.now(), origin: origin, dest: dest, fromCode: "", toCode: "", depart: depart, ret: ret, adults: adults, children: children, target: target, price: null, prevPrice: null, airline: "", stops: "-", sourceUrl: "", updated: "" };
+        const info = await fetchLiveFlight(route);
+        route.fromCode = info.fromCode;
+        route.toCode = info.toCode;
+        route.price = info.price;
+        route.airline = info.airline;
+        route.stops = info.stops;
+        route.sourceUrl = info.sourceUrl;
+        route.updated = new Date().toLocaleString();
+
+        if (route.price && route.target && route.price <= route.target) {
+          await sendPhoneAlert("Deal Alert! " + route.fromCode + " to " + route.toCode + " is Rs " + route.price.toLocaleString("en-IN"));
+        }
+
+        routes.unshift(route);
+        saveAndRender();
+        status.textContent = "Live price loaded! Tap the trip tile below anytime to open its exact flight source.";
+      } catch (e) {
+        status.textContent = "Error: " + e.message;
+      }
+    }
+
+    async function refreshAll() {
+      const status = document.getElementById("status");
+      if (!routes.length) { status.textContent = "No routes to refresh."; return; }
+      try {
+        status.textContent = "Checking latest prices...";
+        for (let i = 0; i < routes.length; i++) {
+          let r = routes[i];
+          const info = await fetchLiveFlight(r);
+          r.prevPrice = r.price;
+          r.price = info.price;
+          r.airline = info.airline;
+          r.stops = info.stops;
+          r.sourceUrl = info.sourceUrl;
+          r.updated = new Date().toLocaleString();
+
+          if (r.price && ((r.prevPrice && r.price < r.prevPrice) || (r.target && r.price <= r.target))) {
+            await sendPhoneAlert("Price Drop! " + (r.fromCode || r.origin) + " to " + (r.toCode || r.dest) + " is now Rs " + r.price.toLocaleString("en-IN"));
+          }
+        }
+        saveAndRender();
+        status.textContent = "All prices updated.";
+      } catch (e) {
+        status.textContent = "Error: " + e.message;
+      }
+    }
+
+    function removeRoute(id) {
+      routes = routes.filter(function(r) { return r.id !== id; });
+      saveAndRender();
+    }
+
+    function saveAndRender() {
+      localStorage.setItem("searchApiFlights", JSON.stringify(routes));
+      render();
+    }
+
+    function makeDiv(cls, text) {
+      const el = document.createElement("div");
+      if (cls) el.className = cls;
+      if (text) el.textContent = text;
+      return el;
+    }
+
+    function render() {
+      const box = document.getElementById("routesList");
+      box.textContent = "";
+
+      if (!routes.length) {
+        box.appendChild(makeDiv("meta", "No routes tracked yet. Add one above!"));
+        return;
+      }
+
+      for (let i = 0; i < routes.length; i++) {
+        const r = routes[i];
+        const fromC = r.fromCode || r.origin;
+        const toC = r.toCode || r.dest;
+        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + toC + "%20from%20" + fromC + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
+        const targetLink = r.sourceUrl || fallbackUrl;
+
+        const item = makeDiv("route-item");
+        item.onclick = function() {
+          window.open(targetLink, "_blank", "noopener,noreferrer");
+        };
+
+        const left = makeDiv("");
+        const title = document.createElement("strong");
+        title.textContent = fromC + " → " + toC + " (" + r.origin + " to " + r.dest + ")";
+        left.appendChild(title);
+
+        const dateText = r.depart + (r.ret ? (" ↔ " + r.ret) : " (One-way)") + " • " + r.adults + " Adults, " + r.children + " Kids";
+        left.appendChild(makeDiv("meta", dateText));
+        left.appendChild(makeDiv("meta", "Airline: " + r.airline + " (" + r.stops + " stops) • Checked: " + r.updated));
+        if (r.target) {
+          left.appendChild(makeDiv("meta", "Target Alert: ₹" + r.target.toLocaleString("en-IN")));
+        }
+        left.appendChild(makeDiv("source-hint", "Tap tile to view exact price source ↗"));
+
+        const right = makeDiv("");
+        right.style.textAlign = "right";
+
+        const priceTag = makeDiv("price-tag", r.price ? ("₹" + r.price.toLocaleString("en-IN")) : "No fares found");
+        if (r.prevPrice && r.price && r.prevPrice !== r.price) {
+          const diff = r.price - r.prevPrice;
+          const badge = document.createElement("span");
+          badge.className = diff < 0 ? "down" : "up";
+          badge.textContent = diff < 0 ? (" ↓ ₹" + Math.abs(diff).toLocaleString("en-IN")) : (" ↑ ₹" + diff.toLocaleString("en-IN"));
+          priceTag.appendChild(badge);
+        }
+        right.appendChild(priceTag);
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "danger";
+        delBtn.textContent = "Remove";
+        delBtn.onclick = function(e) {
+          e.stopPropagation();
+          removeRoute(r.id);
+        };
+        right.appendChild(delBtn);
+
+        item.appendChild(left);
+        item.appendChild(right);
+        box.appendChild(item);
+      }
+    }
+  </script>
+</body>
+</html>
