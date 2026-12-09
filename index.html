@@ -16,14 +16,14 @@
     input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 16px; }
     button { width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 12px; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 12px; }
     button.secondary { background: #334155; color: var(--text); margin-top: 8px; }
-    button.danger { width: auto; background: var(--red); color: white; padding: 6px 10px; font-size: 0.8rem; margin-top: 8px; }
-    .route-item { padding: 14px; background: #0f172a; border-radius: 10px; margin-top: 10px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer; transition: border-color 0.2s, transform 0.1s; }
-    .route-item:hover { border-color: var(--accent); transform: translateY(-1px); }
+    button.danger { width: auto; background: var(--red); color: white; padding: 6px 10px; font-size: 0.8rem; margin-top: 8px; position: relative; z-index: 2; }
+    .route-item { padding: 14px; background: #0f172a; border-radius: 10px; margin-top: 10px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer; transition: border-color 0.2s; }
+    .route-item:hover { border-color: var(--accent); }
     .price-tag { font-size: 1.35rem; font-weight: 800; color: var(--green); }
     .up { color: var(--red); font-size: 0.9rem; font-weight: 700; }
     .down { color: var(--green); font-size: 0.9rem; font-weight: 700; }
     .meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-    .source-hint { font-size: 0.78rem; color: var(--accent); margin-top: 6px; font-weight: 600; }
+    .tap-hint { font-size: 0.75rem; color: var(--accent); margin-top: 6px; }
     .status { font-size: 0.85rem; color: var(--accent); margin-top: 8px; }
   </style>
 </head>
@@ -34,12 +34,12 @@
     <div class="card">
       <div class="grid">
         <div>
-          <label>From (City or IATA)</label>
-          <input type="text" id="origin" value="Delhi" placeholder="e.g. Delhi or DEL" />
+          <label>From (City, Country, or IATA)</label>
+          <input type="text" id="origin" value="Ajmer" placeholder="e.g. Ajmer, Delhi, or DEL" />
         </div>
         <div>
-          <label>To (City or IATA)</label>
-          <input type="text" id="destination" placeholder="e.g. Krakow or Milan" />
+          <label>To (City, Country, or IATA)</label>
+          <input type="text" id="destination" placeholder="e.g. Krakow, Milan, or KRK" />
         </div>
         <div>
           <label>Departure Date</label>
@@ -77,7 +77,8 @@
     const SEARCHAPI_KEY = "vrVUzdoSqxsEQWbZDNbu25cV";
     const NTFY_TOPIC = "";
 
-      const CITY_CODES = {
+    const CITY_CODES = {
+      "AJMER": "KQH", "KISHANGARH": "KQH", "KE SANGHARSH": "KQH",
       "DELHI": "DEL", "NEW DELHI": "DEL", "JAIPUR": "JAI", "MUMBAI": "BOM", "BENGALURU": "BLR",
       "KRAKOW": "KRK", "CRACOW": "KRK", "WARSAW": "WAW", "POLAND": "KRK",
       "MILAN": "MXP", "ROME": "FCO", "VENICE": "VCE", "ITALY": "MXP",
@@ -89,14 +90,51 @@
       "SYDNEY": "SYD", "AUSTRALIA": "SYD", "DUBAI": "DXB", "UAE": "DXB"
     };
 
-    async function toIATA(input) {
-      const clean = input.trim().toUpperCase();
-      if (/^[A-Z]{3}$/.test(clean)) return clean;
-      if (CITY_CODES[clean]) return CITY_CODES[clean];
+    function levenshtein(a, b) {
+      const dp = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 1; j <= b.length; j++) dp[0][j] = j;
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[a.length][b.length];
+    }
 
+    function fuzzyMatchLocal(clean) {
+      if (CITY_CODES[clean]) return { code: CITY_CODES[clean], matchedName: clean };
+      const keys = Object.keys(CITY_CODES);
+      let best = null;
+      let bestDist = 99;
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        const dist = levenshtein(clean, k);
+        const maxAllowed = Math.max(2, Math.floor(k.length * 0.35));
+        if (dist <= maxAllowed && clean.length >= 4 && dist < bestDist) {
+          bestDist = dist;
+          best = { code: CITY_CODES[k], matchedName: k };
+        }
+      }
+      return best;
+    }
+
+    async function toIATA(input) {
+      const raw = input.trim();
+      const upper = raw.toUpperCase();
+      if (/^[A-Z]{3}$/.test(upper)) return { code: upper, label: upper };
+
+      const stripped = upper.replace(/\b(AIRPORT|REPORT|INTL|INTERNATIONAL)\b/g, "").replace(/\s+/g, " ").trim();
+      const localHit = fuzzyMatchLocal(stripped || upper);
+      if (localHit) {
+        const prettyName = localHit.matchedName.charAt(0) + localHit.matchedName.slice(1).toLowerCase();
+        return { code: localHit.code, label: prettyName };
+      }
+
+      const cleanQuery = raw.replace(/\b(airport|report|intl|international)\b/gi, "").trim() || raw;
       const params = new URLSearchParams({
         engine: "google_flights_autocomplete",
-        q: input.trim(),
+        q: cleanQuery,
         api_key: SEARCHAPI_KEY
       });
       const res = await fetch("/.netlify/functions/flights?" + params.toString());
@@ -104,26 +142,24 @@
 
       if (data.suggestions && data.suggestions.length > 0) {
         const first = data.suggestions[0];
-        if (first.id && /^[A-Z]{3}$/.test(first.id)) return first.id;
-        if (first.airports && first.airports.length > 0) return first.airports[0].id;
+        if (first.id && /^[A-Z]{3}$/.test(first.id)) {
+          return { code: first.id, label: first.name || cleanQuery };
+        }
+        if (first.airports && first.airports.length > 0) {
+          return { code: first.airports[0].id, label: first.airports[0].name || first.name || cleanQuery };
+        }
       }
-      throw new Error("Could not find airport for '" + input + "'. Try a 3-letter IATA code.");
-    }
-
-
-    function toIATA(input) {
-      const clean = input.trim().toUpperCase();
-      if (/^[A-Z]{3}$/.test(clean)) return clean;
-      if (CITY_CODES[clean]) return CITY_CODES[clean];
-      throw new Error("Unknown city '" + input + "'. Enter a 3-letter airport code (e.g. KRK, MXP, LAX).");
+      throw new Error("Could not find an airport for '" + input + "'. Try checking spelling or entering a 3-letter IATA code.");
     }
 
     let routes = JSON.parse(localStorage.getItem("searchApiFlights") || "[]");
     window.onload = render;
 
     async function fetchLiveFlight(r) {
-     const fromCode = await toIATA(r.origin);
-const toCode = await toIATA(r.dest);
+      const fromResolved = await toIATA(r.origin);
+      const toResolved = await toIATA(r.dest);
+      const fromCode = fromResolved.code;
+      const toCode = toResolved.code;
 
       const params = new URLSearchParams({
         engine: "google_flights",
@@ -140,21 +176,23 @@ const toCode = await toIATA(r.dest);
       if (r.ret) params.append("return_date", r.ret);
 
       const res = await fetch("/.netlify/functions/flights?" + params.toString());
-      const data = await res.json();
+      const rawText = await res.text();
+      if (!res.ok || rawText.trim().startsWith("<")) {
+        throw new Error("Server returned HTTP " + res.status);
+      }
+      const data = JSON.parse(rawText);
 
       if (data.error) throw new Error(data.error);
       const flights = data.best_flights || data.other_flights || [];
-      const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + toCode + "%20from%20" + fromCode + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
-      const sourceUrl = (data.search_metadata && data.search_metadata.google_flights_url) ? data.search_metadata.google_flights_url : fallbackUrl;
-
+      const sourceUrl = (data.search_metadata && data.search_metadata.google_flights_url) ? data.search_metadata.google_flights_url : "";
       if (!flights.length) {
-        return { price: null, airline: "No flights found", stops: "-", fromCode: fromCode, toCode: toCode, sourceUrl: sourceUrl };
+        return { price: null, airline: "No flights found", stops: "-", fromCode: fromCode, toCode: toCode, fromLabel: fromResolved.label, toLabel: toResolved.label, sourceUrl: sourceUrl };
       }
 
       const best = flights[0];
       const airline = (best.flights && best.flights[0] && best.flights[0].airline) ? best.flights[0].airline : "Airline";
       const stops = Math.max(0, (best.flights ? best.flights.length : 1) - 1);
-      return { price: best.price, airline: airline, stops: stops, fromCode: fromCode, toCode: toCode, sourceUrl: sourceUrl };
+      return { price: best.price, airline: airline, stops: stops, fromCode: fromCode, toCode: toCode, fromLabel: fromResolved.label, toLabel: toResolved.label, sourceUrl: sourceUrl };
     }
 
     async function sendPhoneAlert(message) {
@@ -175,11 +213,13 @@ const toCode = await toIATA(r.dest);
       if (!origin || !dest || !depart) { status.textContent = "Enter From, To, and Departure Date."; return; }
 
       try {
-        status.textContent = "Fetching live price for " + origin + " to " + dest + "...";
-        const route = { id: Date.now(), origin: origin, dest: dest, fromCode: "", toCode: "", depart: depart, ret: ret, adults: adults, children: children, target: target, price: null, prevPrice: null, airline: "", stops: "-", sourceUrl: "", updated: "" };
+        status.textContent = "Resolving spelling/airport & fetching live price...";
+        const route = { id: Date.now(), origin: origin, dest: dest, fromCode: "", toCode: "", depart: depart, ret: ret, adults: adults, children: children, target: target, price: null, prevPrice: null, airline: "", stops: "-", updated: "", sourceUrl: "" };
         const info = await fetchLiveFlight(route);
         route.fromCode = info.fromCode;
         route.toCode = info.toCode;
+        route.origin = info.fromLabel || origin;
+        route.dest = info.toLabel || dest;
         route.price = info.price;
         route.airline = info.airline;
         route.stops = info.stops;
@@ -194,13 +234,13 @@ const toCode = await toIATA(r.dest);
         saveAndRender();
         status.textContent = "Live price loaded! Tap the trip tile below anytime to open its exact flight source.";
       } catch (e) {
-        status.textContent = "Error: " + e.message;
+        status.textContent = e.message;
       }
     }
 
     async function refreshAll() {
       const status = document.getElementById("status");
-      if (!routes.length) { status.textContent = "No routes to refresh."; return; }
+      if (!routes.length) return;
       try {
         status.textContent = "Checking latest prices...";
         for (let i = 0; i < routes.length; i++) {
@@ -210,7 +250,7 @@ const toCode = await toIATA(r.dest);
           r.price = info.price;
           r.airline = info.airline;
           r.stops = info.stops;
-          r.sourceUrl = info.sourceUrl;
+          if (info.sourceUrl) r.sourceUrl = info.sourceUrl;
           r.updated = new Date().toLocaleString();
 
           if (r.price && ((r.prevPrice && r.price < r.prevPrice) || (r.target && r.price <= r.target))) {
@@ -220,7 +260,7 @@ const toCode = await toIATA(r.dest);
         saveAndRender();
         status.textContent = "All prices updated.";
       } catch (e) {
-        status.textContent = "Error: " + e.message;
+        status.textContent = e.message;
       }
     }
 
@@ -254,7 +294,7 @@ const toCode = await toIATA(r.dest);
         const r = routes[i];
         const fromC = r.fromCode || r.origin;
         const toC = r.toCode || r.dest;
-        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20airport%20" + toC + "%20from%20airport%20" + fromC + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
+        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + encodeURIComponent(r.dest + " (" + toC + ")") + "%20from%20" + encodeURIComponent(r.origin + " (" + fromC + ")") + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
         const targetLink = r.sourceUrl || fallbackUrl;
 
         const item = makeDiv("route-item");
@@ -264,7 +304,7 @@ const toCode = await toIATA(r.dest);
 
         const left = makeDiv("");
         const title = document.createElement("strong");
-        title.textContent = fromC + " → " + toC + " (" + r.origin + " to " + r.dest + ")";
+        title.textContent = fromC + " (" + r.origin + ") → " + toC + " (" + r.dest + ")";
         left.appendChild(title);
 
         const dateText = r.depart + (r.ret ? (" ↔ " + r.ret) : " (One-way)") + " • " + r.adults + " Adults, " + r.children + " Kids";
@@ -273,7 +313,7 @@ const toCode = await toIATA(r.dest);
         if (r.target) {
           left.appendChild(makeDiv("meta", "Target Alert: ₹" + r.target.toLocaleString("en-IN")));
         }
-        left.appendChild(makeDiv("source-hint", "Tap tile to view exact price source ↗"));
+        left.appendChild(makeDiv("tap-hint", "Tap tile to view exact price source ↗"));
 
         const right = makeDiv("");
         right.style.textAlign = "right";
