@@ -1,6 +1,6 @@
 exports.handler = async function (event) {
   const qs = new URLSearchParams(event.queryStringParameters || {}).toString();
-  const url = "https://searchapi.io?" + qs;
+ const url = "https://searchapi.io" + qs;
 
   try {
     const res = await fetch(url);
