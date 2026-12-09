@@ -254,7 +254,7 @@ const toCode = await toIATA(r.dest);
         const r = routes[i];
         const fromC = r.fromCode || r.origin;
         const toC = r.toCode || r.dest;
-        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + toC + "%20from%20" + fromC + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
+        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20airport%20" + toC + "%20from%20airport%20" + fromC + "%20on%20" + r.depart + (r.ret ? ("%20through%20" + r.ret) : "");
         const targetLink = r.sourceUrl || fallbackUrl;
 
         const item = makeDiv("route-item");
