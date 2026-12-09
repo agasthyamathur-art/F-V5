@@ -77,16 +77,39 @@
     const SEARCHAPI_KEY = "vrVUzdoSqxsEQWbZDNbu25cV";
     const NTFY_TOPIC = "";
 
-    const CITY_CODES = {
-      "DELHI": "DEL", "NEW DELHI": "DEL", "JAIPUR": "JAI", "MUMBAI": "BOM",
-      "BENGALURU": "BLR", "BANGALORE": "BLR", "KOLKATA": "CCU", "CHENNAI": "MAA",
-      "HYDERABAD": "HYD", "GOA": "GOI", "KRAKOW": "KRK", "CRACOW": "KRK",
-      "WARSAW": "WAW", "MILAN": "MXP", "ROME": "FCO", "VENICE": "VCE",
-      "VIENNA": "VIE", "BUDAPEST": "BUD", "PRAGUE": "PRG", "LONDON": "LON",
-      "PARIS": "PAR", "FRANKFURT": "FRA", "BANGKOK": "BKK", "DUBAI": "DXB",
-      "SHARJAH": "SHJ", "SINGAPORE": "SIN", "TOKYO": "TYO", "NEW YORK": "NYC",
-      "LOS ANGELES": "LAX", "TORONTO": "YYZ"
+      const CITY_CODES = {
+      "DELHI": "DEL", "NEW DELHI": "DEL", "JAIPUR": "JAI", "MUMBAI": "BOM", "BENGALURU": "BLR",
+      "KRAKOW": "KRK", "CRACOW": "KRK", "WARSAW": "WAW", "POLAND": "KRK",
+      "MILAN": "MXP", "ROME": "FCO", "VENICE": "VCE", "ITALY": "MXP",
+      "VIENNA": "VIE", "AUSTRIA": "VIE", "BUDAPEST": "BUD", "HUNGARY": "BUD",
+      "PRAGUE": "PRG", "CZECHIA": "PRG", "ZURICH": "ZRH", "SWITZERLAND": "ZRH",
+      "LONDON": "LHR", "UK": "LHR", "PARIS": "CDG", "FRANCE": "CDG",
+      "TOKYO": "HND", "JAPAN": "HND", "SEOUL": "ICN", "SOUTH KOREA": "ICN",
+      "NEW YORK": "JFK", "USA": "JFK", "TORONTO": "YYZ", "CANADA": "YYZ",
+      "SYDNEY": "SYD", "AUSTRALIA": "SYD", "DUBAI": "DXB", "UAE": "DXB"
     };
+
+    async function toIATA(input) {
+      const clean = input.trim().toUpperCase();
+      if (/^[A-Z]{3}$/.test(clean)) return clean;
+      if (CITY_CODES[clean]) return CITY_CODES[clean];
+
+      const params = new URLSearchParams({
+        engine: "google_flights_autocomplete",
+        q: input.trim(),
+        api_key: SEARCHAPI_KEY
+      });
+      const res = await fetch("/.netlify/functions/flights?" + params.toString());
+      const data = await res.json();
+
+      if (data.suggestions && data.suggestions.length > 0) {
+        const first = data.suggestions[0];
+        if (first.id && /^[A-Z]{3}$/.test(first.id)) return first.id;
+        if (first.airports && first.airports.length > 0) return first.airports[0].id;
+      }
+      throw new Error("Could not find airport for '" + input + "'. Try a 3-letter IATA code.");
+    }
+
 
     function toIATA(input) {
       const clean = input.trim().toUpperCase();
@@ -99,8 +122,8 @@
     window.onload = render;
 
     async function fetchLiveFlight(r) {
-      const fromCode = toIATA(r.origin);
-      const toCode = toIATA(r.dest);
+     const fromCode = await toIATA(r.origin);
+const toCode = await toIATA(r.dest);
 
       const params = new URLSearchParams({
         engine: "google_flights",
