@@ -3,7 +3,8 @@ const https = require("https");
 exports.handler = async function (event) {
   const qs = new URLSearchParams(event.queryStringParameters || {}).toString();
   const options = {
-    hostname: "searchapi.io",
+hostname: "www.searchapi.io",
+
     path: "/api/v1/search?" + qs,
     method: "GET",
     headers: { "User-Agent": "Mozilla/5.0" }
