@@ -5,24 +5,34 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Flightify</title>
   <style>
-    :root { --bg: #0f172a; --card: #1e293b; --text: #f8fafc; --muted: #94a3b8; --accent: #38bdf8; --green: #22c55e; }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
     .container { max-width: 720px; margin: 0 auto; }
-    h1 { font-size: 1.55rem; margin: 0 0 14px; letter-spacing: -0.02em; }
-    .card { background: var(--card); padding: 16px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
-    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    h1 { font-size: 1.6rem; margin: 0 0 14px; letter-spacing: -0.02em; }
+    .card { background: var(--card); padding: 18px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
-    input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 16px; }
-    button { width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 12px; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 12px; }
+    input { width: 100%; padding: 11px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: var(--text); font-size: 16px; }
+    button { width: 100%; background: var(--accent); color: #0f172a; border: none; padding: 13px; border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer; margin-top: 14px; }
     button:hover { opacity: 0.92; }
-    .flight-item { padding: 14px; background: #0f172a; border-radius: 10px; margin-top: 10px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer; transition: border-color 0.2s; }
-    .flight-item:hover { border-color: var(--accent); }
-    .badge { display: inline-block; background: rgba(34, 197, 94, 0.15); color: var(--green); font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin-left: 6px; }
-    .price-tag { font-size: 1.35rem; font-weight: 800; color: var(--green); }
-    .meta { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
-    .tap-hint { font-size: 0.76rem; color: var(--accent); margin-top: 6px; }
-    .status { font-size: 0.85rem; color: var(--accent); margin-top: 8px; }
+    .flight-card { padding: 15px; background: #0f172a; border-radius: 10px; margin-top: 10px; border: 1px solid #334155; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; cursor: pointer; transition: border-color 0.2s, transform 0.1s; }
+    .flight-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .flight-card.cheapest { border-color: var(--green); }
+    .badge { display: inline-block; background: var(--green); color: #0f172a; font-size: 0.72rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; margin-bottom: 5px; }
+    .price-tag { font-size: 1.4rem; font-weight: 800; color: var(--green); }
+    .meta { font-size: 0.83rem; color: var(--muted); margin-top: 4px; }
+    .tap-hint { font-size: 0.78rem; color: var(--accent); margin-top: 6px; font-weight: 600; }
+    .status { font-size: 0.88rem; color: var(--accent); margin-top: 10px; }
+    .error { color: var(--red); }
   </style>
 </head>
 <body>
@@ -32,12 +42,12 @@
     <div class="card">
       <div class="grid">
         <div>
-          <label>From (City, Country, or IATA)</label>
+          <label>From (City, Country, or Airport)</label>
           <input type="text" id="origin" value="Delhi" placeholder="e.g. Delhi, Jaipur, or DEL" />
         </div>
         <div>
-          <label>To (City, Country, or IATA)</label>
-          <input type="text" id="destination" placeholder="e.g. Japan, Malaysia, or JAI" />
+          <label>To (City, Country, or Airport)</label>
+          <input type="text" id="destination" placeholder="e.g. Krakow, Milan, or KRK" />
         </div>
         <div>
           <label>Departure Date</label>
@@ -49,20 +59,22 @@
         </div>
         <div>
           <label>Adults</label>
-          <input type="number" id="adults" value="_" min="1" max="9" />
+          <input type="number" id="adults" value="2" min="1" max="9" />
         </div>
         <div>
-          <label>Children</label>
-          <input type="number" id="children" value="_" min="0" max="8" />
+          <label>Children (2-11)</label>
+          <input type="number" id="children" value="2" min="0" max="8" />
         </div>
       </div>
-      <button onclick="searchCheapest()">Search Cheapest Flights</button>
+      <button onclick="searchFlights()">Find Cheapest Flights</button>
       <div id="status" class="status"></div>
     </div>
 
-    <div class="card" id="resultsCard" style="display:none;">
-      <strong id="resultsHeader">Cheapest Flights</strong>
-      <div id="resultsList"></div>
+    <div class="card">
+      <strong>Cheapest Available Flights (Tap any option to book directly)</strong>
+      <div id="resultsList">
+        <div class="meta">Enter your route and dates above to see the cheapest live fares.</div>
+      </div>
     </div>
   </div>
 
@@ -130,7 +142,9 @@
         api_key: SEARCHAPI_KEY
       });
       const res = await fetch("/.netlify/functions/flights?" + params.toString());
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = {};
+      try { data = JSON.parse(rawText); } catch (e) {}
 
       if (data.suggestions && data.suggestions.length > 0) {
         const first = data.suggestions[0];
@@ -141,7 +155,7 @@
           return { code: first.airports[0].id, label: first.airports[0].name || first.name || cleanQuery };
         }
       }
-      throw new Error("Could not find airport for '" + input + "'. Try checking spelling or entering a 3-letter IATA code.");
+      throw new Error("Could not find an airport for '" + input + "'. Try checking spelling or entering a 3-letter IATA code.");
     }
 
     function makeDiv(cls, text) {
@@ -151,94 +165,65 @@
       return el;
     }
 
-    function formatMins(mins) {
-      if (!mins) return "";
-      const h = Math.floor(mins / 60);
-      const m = mins % 60;
-      return h + "h " + m + "m";
-    }
-
-    async function openBookingSource(flight, searchCtx, statusEl) {
-      if (flight.booking_token) {
-        try {
-          statusEl.textContent = "Fetching exact booking site link...";
-          const bParams = new URLSearchParams({
-            engine: "google_flights",
-            departure_id: searchCtx.fromCode,
-            arrival_id: searchCtx.toCode,
-            outbound_date: searchCtx.depart,
-            adults: searchCtx.adults,
-            children: searchCtx.children,
-            currency: "INR",
-            hl: "en",
-            flight_type: searchCtx.ret ? "round_trip" : "one_way",
-            booking_token: flight.booking_token,
-            api_key: SEARCHAPI_KEY
-          });
-          if (searchCtx.ret) bParams.append("return_date", searchCtx.ret);
-
-          const res = await fetch("/.netlify/functions/flights?" + bParams.toString());
-          const bData = await res.json();
-          const options = bData.booking_options || [];
-          for (let i = 0; i < options.length; i++) {
-            const opt = options[i];
-            if (opt.together && opt.together.booking_request && opt.together.booking_request.url) {
-              statusEl.textContent = "Opened exact booking page (" + (opt.together.book_with || "Provider") + ").";
-              window.open(opt.together.booking_request.url, "_blank", "noopener,noreferrer");
-              return;
-            }
-            if (opt.departing && opt.departing.booking_request && opt.departing.booking_request.url) {
-              statusEl.textContent = "Opened exact booking page (" + (opt.departing.book_with || "Provider") + ").";
-              window.open(opt.departing.booking_request.url, "_blank", "noopener,noreferrer");
-              return;
-            }
+    async function resolveDirectBookingUrl(bookingToken, fallbackUrl) {
+      if (!bookingToken) return fallbackUrl;
+      try {
+        const params = new URLSearchParams({
+          engine: "google_flights",
+          booking_token: bookingToken,
+          currency: "INR",
+          hl: "en",
+          api_key: SEARCHAPI_KEY
+        });
+        const res = await fetch("/.netlify/functions/flights?" + params.toString());
+        const data = await res.json();
+        if (data.booking_options && data.booking_options.length > 0) {
+          const opt = data.booking_options[0];
+          const together = opt.together || opt.departing || opt;
+          if (together && together.booking_request && together.booking_request.url) {
+            return together.booking_request.url;
           }
-          if (bData.search_metadata && bData.search_metadata.google_flights_url) {
-            statusEl.textContent = "Opened exact flight source.";
-            window.open(bData.search_metadata.google_flights_url, "_blank", "noopener,noreferrer");
-            return;
-          }
-        } catch (err) {
-          // Fallback to search metadata URL below
+          if (together && together.link) return together.link;
         }
-      }
-      if (searchCtx.googleFlightsUrl) {
-        statusEl.textContent = "Opened flight source.";
-        window.open(searchCtx.googleFlightsUrl, "_blank", "noopener,noreferrer");
-      }
+        if (data.search_metadata && data.search_metadata.google_flights_url) {
+          return data.search_metadata.google_flights_url;
+        }
+      } catch (e) {}
+      return fallbackUrl;
     }
 
-    async function searchCheapest() {
+    async function searchFlights() {
       const status = document.getElementById("status");
-      const resultsCard = document.getElementById("resultsCard");
-      const resultsList = document.getElementById("resultsList");
-      const origin = document.getElementById("origin").value.trim();
-      const dest = document.getElementById("destination").value.trim();
+      const list = document.getElementById("resultsList");
+      status.className = "status";
+
+      const originRaw = document.getElementById("origin").value.trim();
+      const destRaw = document.getElementById("destination").value.trim();
       const depart = document.getElementById("departDate").value;
       const ret = document.getElementById("returnDate").value;
       const adults = document.getElementById("adults").value || 2;
       const children = document.getElementById("children").value || 0;
 
-      if (!origin || !dest || !depart) {
-        status.textContent = "Enter From, To, and Departure Date.";
+      if (!originRaw || !destRaw || !depart) {
+        status.className = "status error";
+        status.textContent = "Please enter From, To, and Departure Date.";
         return;
       }
 
       try {
-        status.textContent = "Finding cheapest flights...";
-        const fromResolved = await toIATA(origin);
-        const toResolved = await toIATA(dest);
+        status.textContent = "Finding airports and searching cheapest flights...";
+        const fromInfo = await toIATA(originRaw);
+        const toInfo = await toIATA(destRaw);
 
         const params = new URLSearchParams({
           engine: "google_flights",
-          departure_id: fromResolved.code,
-          arrival_id: toResolved.code,
+          departure_id: fromInfo.code,
+          arrival_id: toInfo.code,
           outbound_date: depart,
           adults: adults,
           children: children,
           currency: "INR",
           hl: "en",
-          sort_by: "2",
           flight_type: ret ? "round_trip" : "one_way",
           api_key: SEARCHAPI_KEY
         });
@@ -246,83 +231,74 @@
 
         const res = await fetch("/.netlify/functions/flights?" + params.toString());
         const rawText = await res.text();
-        if (!res.ok || rawText.trim().startsWith("<")) {
+        if (rawText.trim().startsWith("<")) {
           throw new Error("Server returned HTTP " + res.status);
         }
         const data = JSON.parse(rawText);
         if (data.error) throw new Error(data.error);
+        if (!res.ok) throw new Error("SearchApi error (HTTP " + res.status + ")");
 
-        const allFlights = (data.best_flights || []).concat(data.other_flights || []);
-        allFlights.sort(function(a, b) {
-          return (a.price || 99999999) - (b.price || 99999999);
-        });
+        const flights = (data.best_flights || []).concat(data.other_flights || [])
+          .sort(function(a, b) { return (a.price || 999999999) - (b.price || 999999999); });
 
-        resultsCard.style.display = "block";
-        resultsList.textContent = "";
-        document.getElementById("resultsHeader").textContent =
-          "Cheapest Flights: " + fromResolved.code + " (" + fromResolved.label + ") → " + toResolved.code + " (" + toResolved.label + ")";
-
-        if (!allFlights.length) {
-          resultsList.appendChild(makeDiv("meta", "No flights found for these dates. Try nearby major airports like Delhi (DEL) or Jaipur (JAI)."));
-          status.textContent = "No flights found.";
+        list.textContent = "";
+        if (!flights.length) {
+          status.textContent = "No flights found for " + fromInfo.code + " to " + toInfo.code + " on those dates.";
+          list.appendChild(makeDiv("meta", "Try nearby major airports (like Delhi DEL or Jaipur JAI) or different dates."));
           return;
         }
 
-        const fallbackUrl = "https://www.google.com/travel/flights?q=Flights%20to%20" + encodeURIComponent(toResolved.label + " (" + toResolved.code + ")") + "%20from%20" + encodeURIComponent(fromResolved.label + " (" + fromResolved.code + ")") + "%20on%20" + depart + (ret ? ("%20through%20" + ret) : "");
-        const searchCtx = {
-          fromCode: fromResolved.code,
-          toCode: toResolved.code,
-          depart: depart,
-          ret: ret,
-          adults: adults,
-          children: children,
-          googleFlightsUrl: (data.search_metadata && data.search_metadata.google_flights_url) || fallbackUrl
-        };
+        const fallbackUrl = (data.search_metadata && data.search_metadata.google_flights_url)
+          ? data.search_metadata.google_flights_url
+          : ("https://www.google.com/travel/flights?q=Flights%20to%20" + encodeURIComponent(toInfo.label + " (" + toInfo.code + ")") + "%20from%20" + encodeURIComponent(fromInfo.label + " (" + fromInfo.code + ")") + "%20on%20" + depart + (ret ? ("%20through%20" + ret) : ""));
 
-        const topResults = allFlights.slice(0, 8);
-        for (let i = 0; i < topResults.length; i++) {
-          const f = topResults[i];
-          const legs = f.flights || [];
-          const airline = legs.length ? legs[0].airline : "Airline";
-          const stops = Math.max(0, legs.length - 1);
-          const duration = formatMins(f.total_duration);
-          const depTime = legs.length && legs[0].departure_airport ? legs[0].departure_airport.time : "";
-          const arrTime = legs.length && legs[legs.length - 1].arrival_airport ? legs[legs.length - 1].arrival_airport.time : "";
+        const topFlights = flights.slice(0, 6);
+        for (let i = 0; i < topFlights.length; i++) {
+          const f = topFlights[i];
+          const firstSeg = (f.flights && f.flights[0]) ? f.flights[0] : {};
+          const airline = firstSeg.airline || "Airline";
+          const stops = Math.max(0, (f.flights ? f.flights.length : 1) - 1);
+          const durationMins = f.total_duration || 0;
+          const hrs = Math.floor(durationMins / 60);
+          const mins = durationMins % 60;
+          const durText = durationMins ? (hrs + "h " + mins + "m") : "";
 
-          const item = makeDiv("flight-item");
-          item.onclick = function() {
-            openBookingSource(f, searchCtx, status);
-          };
+          const card = makeDiv(i === 0 ? "flight-card cheapest" : "flight-card");
 
           const left = makeDiv("");
-          const title = document.createElement("strong");
-          title.textContent = airline + " (" + (stops === 0 ? "Nonstop" : stops + " stop" + (stops > 1 ? "s" : "")) + ")";
           if (i === 0) {
-            const badge = document.createElement("span");
-            badge.className = "badge";
-            badge.textContent = "CHEAPEST";
-            title.appendChild(badge);
+            left.appendChild(makeDiv("badge", "CHEAPEST OPTION"));
           }
+          const title = document.createElement("strong");
+          title.style.display = "block";
+          title.textContent = fromInfo.code + " (" + fromInfo.label + ") → " + toInfo.code + " (" + toInfo.label + ")";
           left.appendChild(title);
 
-          if (depTime || arrTime || duration) {
-            left.appendChild(makeDiv("meta", (depTime ? depTime + " → " + arrTime : "") + (duration ? " • Duration: " + duration : "")));
-          }
+          left.appendChild(makeDiv("meta", airline + " • " + (stops === 0 ? "Nonstop" : stops + " stop(s)") + (durText ? " • " + durText : "")));
           left.appendChild(makeDiv("meta", depart + (ret ? " ↔ " + ret : " (One-way)") + " • " + adults + " Adults, " + children + " Kids"));
-          left.appendChild(makeDiv("tap-hint", "Tap tile to open exact booking site where this price came from"));
+          left.appendChild(makeDiv("tap-hint", "Tap tile to open exact booking website ↗"));
 
           const right = makeDiv("");
           right.style.textAlign = "right";
-          right.appendChild(makeDiv("price-tag", f.price ? ("₹" + f.price.toLocaleString("en-IN")) : "Price N/A"));
+          right.appendChild(makeDiv("price-tag", f.price ? ("₹" + f.price.toLocaleString("en-IN")) : "Price unavailable"));
 
-          item.appendChild(left);
-          item.appendChild(right);
-          resultsList.appendChild(item);
+          card.appendChild(left);
+          card.appendChild(right);
+
+          card.onclick = async function() {
+            status.textContent = "Opening exact booking link for " + airline + "...";
+            const directUrl = await resolveDirectBookingUrl(f.booking_token, fallbackUrl);
+            status.textContent = "Showing cheapest flights from " + fromInfo.code + " to " + toInfo.code + ".";
+            window.open(directUrl, "_blank", "noopener,noreferrer");
+          };
+
+          list.appendChild(card);
         }
 
-        status.textContent = "Showing " + topResults.length + " cheapest options. Tap any tile to open the booking source.";
-      } catch (e) {
-        status.textContent = e.message;
+        status.textContent = "Showing " + topFlights.length + " cheapest flights (" + fromInfo.code + " → " + toInfo.code + ").";
+      } catch (err) {
+        status.className = "status error";
+        status.textContent = "Error: " + err.message;
       }
     }
   </script>
